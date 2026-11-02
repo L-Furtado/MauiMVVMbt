@@ -3,13 +3,22 @@
     x:Class="MauiMVVMbt.AppShell"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:local="clr-namespace:MauiMVVMbt"
-    Shell.FlyoutBehavior="Disabled"
+    xmlns:local="clr-namespace:MauiMVVMbt.View"
+    Shell.FlyoutBehavior="Flyout"
     Title="MauiMVVMbt">
-
-    <ShellContent
-        Title="Home"
+    <FlyoutItem Title="Solar Data">
+        <ShellContent
         ContentTemplate="{DataTemplate local:MainPage}"
         Route="MainPage" />
-
+    </FlyoutItem>
+    <FlyoutItem Title="Solar Line Graph">
+        <ShellContent
+        ContentTemplate="{DataTemplate local:GraphView}"
+        Route="GraphView" />
+    </FlyoutItem>
+    <FlyoutItem Title="Raw Data">
+        <ShellContent
+        ContentTemplate="{DataTemplate local:RawDataView}"
+        Route="RawDataView" />
+    </FlyoutItem>
 </Shell>
