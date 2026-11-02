@@ -4,8 +4,13 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:MauiMVVMbt.View"
+    xmlns:viewmodels="clr-namespace:MauiMVVMbt.ViewModel"
+    x:DataType="viewmodels:MainViewModel"
     Shell.FlyoutBehavior="Flyout"
     Title="MauiMVVMbt">
+    <Shell.BindingContext>
+        <viewmodels:MainViewModel/>
+    </Shell.BindingContext>
     <FlyoutItem Title="Solar Data">
         <ShellContent
         ContentTemplate="{DataTemplate local:MainPage}"
@@ -21,4 +26,11 @@
         ContentTemplate="{DataTemplate local:RawDataView}"
         Route="RawDataView" />
     </FlyoutItem>
+    <Shell.FlyoutFooter>
+        <VerticalStackLayout Padding="10" Spacing="6">
+            <Label Text="Bluetooth" FontAttributes="Bold"/>
+            <Button Text="Test" Command="{Binding TestCommand}"/>
+            <Label Text="{Binding BleStatus}"/>
+        </VerticalStackLayout>
+    </Shell.FlyoutFooter>
 </Shell>
