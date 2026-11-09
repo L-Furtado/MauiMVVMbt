@@ -65,10 +65,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-	  <Folder Include="Model\" />
-	</ItemGroup>
-
-	<ItemGroup>
 	  <MauiXaml Update="View\GraphView.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
