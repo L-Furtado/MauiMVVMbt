@@ -40,6 +40,8 @@ public partial class MainViewModel : ObservableObject
         adapter.ScanTimeout = BleConstants.SCAN_TIMEOUT_MS;
         adapter.ScanMode = ScanMode.LowLatency;
         adapter.DeviceDiscovered += Adapter_DeviceDiscovered;
+        adapter.DeviceDisconnected += Adapter_DeviceDisconnected;
+        adapter.DeviceConnectionLost += Adapter_DeviceConnectionLost;
 
     }
 
@@ -47,7 +49,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     async Task ScanAsync()
     {
-        if (IsScanning)
+        if (IsScanning || IsConnected)
             return;
         if (!await MyBluetoothPermission.RequestAsync())
         {
@@ -104,4 +106,107 @@ public partial class MainViewModel : ObservableObject
             }
         });
     }
+
+    // ---------- [BLUETOOTH] connect / disconnect ----------
+    IDevice? connectedDevice;
+    ICharacteristic? packetCharacteristic; // "newBTpacket" on the Meadow
+    [ObservableProperty]
+    bool isConnected;
+    [ObservableProperty]
+    string connectText = "Connect";
+    [RelayCommand]
+    async Task ConnectDisconnectAsync()
+    {
+        // the button is a toggle: when already connected, this press means "Disconnect"
+        if (IsConnected)
+        {
+            await DisconnectAsync("Disconnected");
+            return;
+        }
+        // no device picked yet (the picker's index is -1): there is nothing to connect to
+        IDevice? device = devices.ElementAtOrDefault(SelectedDeviceIndex);
+        if (device == null)
+        {
+            BleStatus = "Scan and pick a device first";
+            return;
+        }
+        try
+        {
+            // a scan may still be running: stop it before connecting
+            if (adapter.IsScanning)
+                await adapter.StopScanningForDevicesAsync();
+            // Apple keeps trying to connect forever, so give up after CONNECT_TIMEOUT_MS
+            using var timeout = new CancellationTokenSource(BleConstants.CONNECT_TIMEOUT_MS);
+            BleStatus = $"Connecting to {device.Name}...";
+            await adapter.ConnectToDeviceAsync(device, cancellationToken: timeout.Token);
+            connectedDevice = device;
+            // connected, but this isn't a Meadow running meadowBTport: give up cleanly
+            packetCharacteristic = await FindPacketCharacteristicAsync(device);
+            if (packetCharacteristic == null)
+            {
+                await DisconnectAsync("Packet characteristic not found");
+                return;
+            }
+            IsConnected = true;
+            ConnectText = "Disconnect";
+            BleStatus = $"Connected to {device.Name}";
+        }
+        catch (OperationCanceledException)
+        {
+            await DisconnectAsync("Connect timed out - is the Meadow on, and free of other apps?");
+        }
+        catch (Exception ex)
+        {
+            await DisconnectAsync($"Connect failed: {ex.Message}");
+        }
+    }
+    // find service 125, then the packet characteristic inside it
+    async Task<ICharacteristic?> FindPacketCharacteristicAsync(IDevice device)
+    {
+        Guid packetId = Guid.Parse(BleConstants.PACKET_CHARACTERISTIC);
+        foreach (IService service in await device.GetServicesAsync())
+        {
+            // "0000007d-0000-1000-8000-00805f9b34fb" -> 0x007d = 125
+            int shortId = int.Parse(service.Id.ToString().Substring(4, 4), System.Globalization.NumberStyles.HexNumber);
+            // skip the standard services every BLE device has, until we reach the Meadow's service 125
+            if (shortId == BleConstants.SERVICE_ID)
+                return await service.GetCharacteristicAsync(packetId);
+        }
+        return null;
+    }
+    async Task DisconnectAsync(string status)
+    {
+        IDevice? device = connectedDevice;
+        ClearConnection(status);
+        // the connect never got that far (for example, it timed out): there is no link to close
+        if (device == null)
+            return;
+        try
+        {
+            await adapter.DisconnectDeviceAsync(device);
+        }
+        catch (Exception) { } // the link may already be gone
+    }
+    void ClearConnection(string status)
+    {
+        connectedDevice = null;
+        packetCharacteristic = null;
+        IsConnected = false;
+        ConnectText = "Connect";
+        BleStatus = status;
+    }
+    void Adapter_DeviceDisconnected(object? sender, DeviceEventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            // the adapter reports any device that disconnects: react only when it's ours
+            if (e.Device.Id == connectedDevice?.Id)
+                ClearConnection("Disconnected by device");
+        });
+    }
+    void Adapter_DeviceConnectionLost(object? sender, DeviceErrorEventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() => ClearConnection($"Connection lost: {e.ErrorMessage}"));
+    }
+
 }

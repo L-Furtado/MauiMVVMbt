@@ -32,6 +32,7 @@
             <HorizontalStackLayout Spacing="6">
                 <Button Text="Scan" Command="{Binding ScanCommand}"/>
                 <ActivityIndicator IsRunning="{Binding IsScanning}" IsVisible="{Binding IsScanning}" HeightRequest="30"/>
+                <Button Text="{Binding ConnectText}" Command="{Binding ConnectDisconnectCommand}"/>
             </HorizontalStackLayout>
             <Picker Title="Pick a device"
                     ItemsSource="{Binding DeviceNames}"

@@ -14,6 +14,8 @@
 
         public const int CONNECT_ATTEMPTS = 3; //number of connection attempts before giving up
 
+        public const int CONNECT_TIMEOUT_MS = 10000;
+
         public const int CONNECT_RETRY_DELAY_MS = 1000; //delay between connection attempts
 
         //a notification carries at most MTU (Maximum Transmission Unit) - 3 bytes: the 39-byte packet needs MTU 42
