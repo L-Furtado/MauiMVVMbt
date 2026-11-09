@@ -24,5 +24,7 @@
         public const int MIN_MTU_FOR_PACKET = 42;
 
         public const int MIN_PACKET_LENGTH = 37; //a whole packet without its \r\n
+
+        public const int MAX_WRITE_LENGTH = 40; //[SEND] maxLength of the characteristic in meadowBTport
     }
 }
