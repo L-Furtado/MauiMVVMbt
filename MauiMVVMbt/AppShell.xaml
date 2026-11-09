@@ -29,7 +29,13 @@
     <Shell.FlyoutFooter>
         <VerticalStackLayout Padding="10" Spacing="6">
             <Label Text="Bluetooth" FontAttributes="Bold"/>
-            <Button Text="Test" Command="{Binding TestCommand}"/>
+            <HorizontalStackLayout Spacing="6">
+                <Button Text="Scan" Command="{Binding ScanCommand}"/>
+                <ActivityIndicator IsRunning="{Binding IsScanning}" IsVisible="{Binding IsScanning}" HeightRequest="30"/>
+            </HorizontalStackLayout>
+            <Picker Title="Pick a device"
+                    ItemsSource="{Binding DeviceNames}"
+                    SelectedIndex="{Binding SelectedDeviceIndex}"/>
             <Label Text="{Binding BleStatus}"/>
         </VerticalStackLayout>
     </Shell.FlyoutFooter>
