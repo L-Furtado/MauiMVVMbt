@@ -22,113 +22,113 @@ public partial class MainViewModel : ObservableObject
 {
     // ---------- [DATA] ----------
     public SolarData SolarData { get; } = new SolarData();
-    [ObservableProperty] int goodPackets;
-    [ObservableProperty] int badPackets;
+    [ObservableProperty] int goodPackets;// packet numbers that arrived in order
+    [ObservableProperty] int badPackets; // packet numbers that failed the checksum test
     [ObservableProperty] int skippedPackets; // packet numbers that never arrived
     [ObservableProperty] int duplicatePackets; // the same packet twice in a row
     [ObservableProperty] double packetsPerSecond;
-    int lastPacketNumber = -1;
-    int packetsThisSecond;
-    readonly Stopwatch rateTimer = new();
+    int lastPacketNumber = -1; // 000-999, then wraps back to 000
+    int packetsThisSecond; // counts good packets for the current second
+    readonly Stopwatch rateTimer = new(); // counts the milliseconds for the current second
 
     // ---------- [BLUETOOTH] ----------
-    readonly IBluetoothLE bluetoothLE = CrossBluetoothLE.Current;
-    readonly IAdapter adapter = CrossBluetoothLE.Current.Adapter;
+    readonly IBluetoothLE bluetoothLE = CrossBluetoothLE.Current; // the Bluetooth radio
+    readonly IAdapter adapter = CrossBluetoothLE.Current.Adapter; // the Bluetooth adapter (the radio's software interface)
     readonly List<IDevice> devices = new(); //devices found during scanning
 
-    public ObservableCollection<string> DeviceNames { get; } = new();
-    [ObservableProperty]
+    public ObservableCollection<string> DeviceNames { get; } = new(); // the names of the devices found during scanning, for the Picker
+    [ObservableProperty] 
 
-    int selectedDeviceIndex = -1;
+    int selectedDeviceIndex = -1;// the index of the device picked in the Picker, -1 = none
     [ObservableProperty]
-    bool isScanning;
+    bool isScanning; // true while scanning for devices, false when done
 
     [ObservableProperty]
-    string bleStatus = "Not connected";
+    string bleStatus = "Not connected"; // the text shown under the Scan button, and when connecting
 
     public MainViewModel()
     {
-        BleStatus = $"Bluetooth: {bluetoothLE.State}";
-        bluetoothLE.StateChanged += (s, e) =>
+        BleStatus = $"Bluetooth: {bluetoothLE.State}"; // show the initial state of the Bluetooth radio
+        bluetoothLE.StateChanged += (s, e) => // update the status when the radio is turned on or off
             MainThread.BeginInvokeOnMainThread(() => BleStatus = $"Bluetooth: {e.NewState}");
 
-        adapter.ScanTimeout = BleConstants.SCAN_TIMEOUT_MS;
-        adapter.ScanMode = ScanMode.LowLatency;
-        adapter.DeviceDiscovered += Adapter_DeviceDiscovered;
-        adapter.DeviceDisconnected += Adapter_DeviceDisconnected;
-        adapter.DeviceConnectionLost += Adapter_DeviceConnectionLost;
+        adapter.ScanTimeout = BleConstants.SCAN_TIMEOUT_MS; // stop scanning after this many milliseconds
+        adapter.ScanMode = ScanMode.LowLatency; // Android: scan as fast as possible
+        adapter.DeviceDiscovered += Adapter_DeviceDiscovered; // called for every device found during scanning
+        adapter.DeviceDisconnected += Adapter_DeviceDisconnected; // called when a device disconnects (for example, the Meadow is turned off)
+        adapter.DeviceConnectionLost += Adapter_DeviceConnectionLost; // called when a device disconnects unexpectedly (for example, the Meadow goes out of range)
 
     }
 
     //[BLUETOOTH] scan
     [RelayCommand]
-    async Task ScanAsync()
+    async Task ScanAsync() // bound to the Scan button
     {
-        if (IsScanning || IsConnected)
+        if (IsScanning || IsConnected) // don't scan while already scanning or connected
             return;
-        if (!await MyBluetoothPermission.RequestAsync())
+        if (!await MyBluetoothPermission.RequestAsync()) // ask the user for permission to use Bluetooth (Android 12+)
         {
             BleStatus = "Bluetooth permission was not granted";
             return;
         }
 
-        if (!bluetoothLE.IsOn)
+        if (!bluetoothLE.IsOn) // check if the Bluetooth radio is on (the user may have turned it off in Settings)
         {
             BleStatus = "Bluetooth is off. Please turn it on.";
             return;
         }
-        devices.Clear();
-        DeviceNames.Clear();
-        SelectedDeviceIndex = -1;
-        IsScanning = true;  
+        devices.Clear(); // clear the list of devices found during the previous scan
+        DeviceNames.Clear(); // clear the list of device names shown in the Picker
+        SelectedDeviceIndex = -1; // clear the Picker selection
+        IsScanning = true;   // show the progress indicator and disable the Scan button
         BleStatus = "Scanning for devices...";
-        try
+        try // start scanning for devices
         {
             //returns after ScanTimeout ms or when StopScanningForDevicesAsync is called
             await adapter.StartScanningForDevicesAsync();
         }
-        catch (Exception ex)
+        catch (Exception ex) // the scan may fail if the user turns off Bluetooth while scanning
         {
             BleStatus = $"Scan failed: {ex.Message}";
             return;
         }
-        finally
+        finally // the scan is done, either because it timed out or because StopScanningForDevicesAsync was called
         {
             IsScanning = false;
         }
-        BleStatus = SelectedDeviceIndex>=0
+        BleStatus = SelectedDeviceIndex>= 0 // a Meadow was found and selected
             ? $"Found {DeviceNames[SelectedDeviceIndex]} - press Connect"
             : $"Found {DeviceNames.Count} device(s)";
     }
 
-    void Adapter_DeviceDiscovered(object? sender, DeviceEventArgs e)
+    void Adapter_DeviceDiscovered(object? sender, DeviceEventArgs e) // called for every device found during scanning
     {
-        IDevice device = e.Device;
-        if (string.IsNullOrEmpty(device.Name))
+        IDevice device = e.Device; // the device found during scanning
+        if (string.IsNullOrEmpty(device.Name)) // ignore devices with no name (for example, some Android phones)
             return;
         MainThread.BeginInvokeOnMainThread(async () =>
         {
-            if (devices.Any(d => d.Id == device.Id))
+            if (devices.Any(d => d.Id == device.Id)) // ignore duplicates (the same device may be found multiple times during scanning)
                 return;
-            devices.Add(device);
-            DeviceNames.Add(device.Name);
+            devices.Add(device); // add the device to the list of devices found during scanning
+            DeviceNames.Add(device.Name); // add the device name to the list of device names shown in the Picker
 
             //stop as soon as a Meadow shows up, and select it
             if (SelectedDeviceIndex < 0 && device.Name.Contains(BleConstants.DEVICE_NAME_FILTER))
             {
-                SelectedDeviceIndex = devices.Count - 1;
-                await adapter.StopScanningForDevicesAsync();
+                SelectedDeviceIndex = devices.Count - 1; // select the Meadow in the Picker
+                await adapter.StopScanningForDevicesAsync(); //stop scanning as soon as a Meadow is found, to save battery and time
             }
         });
     }
 
     // ---------- [BLUETOOTH] connect / disconnect ----------
-    IDevice? connectedDevice;
+    IDevice? connectedDevice; // the Meadow we are connected to
     ICharacteristic? packetCharacteristic; // "newBTpacket" on the Meadow
     [ObservableProperty]
-    bool isConnected;
+    bool isConnected; // true when connected to a Meadow, false when disconnected
     [ObservableProperty]
-    string connectText = "Connect";
+    string connectText = "Connect"; // the text on the Connect button, changes to "Disconnect" when connected
     [RelayCommand]
     async Task ConnectDisconnectAsync()
     {
@@ -163,7 +163,7 @@ public partial class MainViewModel : ObservableObject
                 return;
             }
 
-            if (!packetCharacteristic.CanUpdate)
+            if (!packetCharacteristic.CanUpdate)  
             {
                 await DisconnectAsync("No Notify on the Meadow - deploy the latest meadowBTport");
                 return;
