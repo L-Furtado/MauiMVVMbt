@@ -2,7 +2,7 @@
 {
     public static class BleConstants
     {
-        public const string DEVICE_NAME_FILTER = "Meadow";
+        public const string DEVICE_NAME_FILTER = "MeadowSolarLF";
 
         public const ushort SERVICE_ID = 125;
 
