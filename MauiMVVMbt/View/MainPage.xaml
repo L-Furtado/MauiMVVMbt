@@ -41,5 +41,6 @@
 
         <Label Text="{Binding SendStatus}"/>
 
+        
     </VerticalStackLayout>
 </ContentPage>
