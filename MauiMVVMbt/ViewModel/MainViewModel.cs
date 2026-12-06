@@ -35,9 +35,9 @@ public partial class MainViewModel : ObservableObject
     int lastPacketNumber = -1; // 000-999, then wraps back to 000
     int packetsThisSecond; // counts good packets for the current second
     readonly Stopwatch rateTimer = new(); // counts the milliseconds for the current second
-    // Six live analog graphs
-    readonly ObservableCollection<double>[] channelData =
-    new ObservableCollection<double>[6];
+
+    // Graphs for the six analog inputs
+    readonly Graph[] graphs = new Graph[6];
 
     readonly SKColor[] channelColors =
     {
@@ -55,39 +55,25 @@ public partial class MainViewModel : ObservableObject
     public ISeries[] SeriesCollection { get; private set; } =
         Array.Empty<ISeries>();
 
+    // Create the six graphs
     void SetupGraphView()
     {
-        var series = new ISeries[6];
+        SeriesCollection = new ISeries[6];
 
         for (int i = 0; i < 6; i++)
         {
-            channelData[i] = new ObservableCollection<double>();
-
-            series[i] = new LineSeries<double>
-            {
-                Name = $"A0{i}",
-                Values = channelData[i],
-                Stroke = new SolidColorPaint(channelColors[i])
-                {
-                    StrokeThickness = 3
-                },
-                GeometryFill = null,
-                GeometryStroke = null,
-                Fill = null
-            };
+            graphs[i] = new Graph($"A0{i}", channelColors[i]);
+            SeriesCollection[i] = graphs[i].Series;
         }
-
-        SeriesCollection = series;
     }
 
+    // Update each graph with new data
     void UpdateGraph()
     {
         for (int i = 0; i < 6; i++)
         {
-            channelData[i].Add(SolarData.analogVoltage[i]);
-
-            while (channelData[i].Count > NumberOfPoints)
-                channelData[i].RemoveAt(0);
+            graphs[i].AddPoint(
+                SolarData.analogVoltage[i], NumberOfPoints);
         }
     }
 
