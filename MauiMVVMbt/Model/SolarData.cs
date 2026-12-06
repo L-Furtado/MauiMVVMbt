@@ -7,6 +7,20 @@ public partial class SolarData : ObservableObject
     string validPacket = "";
     [ObservableProperty]
     string solarVoltage = "";
+    [ObservableProperty]
+    string analogReadings = "";
+    [ObservableProperty]
+    string batteryVoltage = "";
+
+    [ObservableProperty]
+    string batteryCurrent = "";
+
+    [ObservableProperty]
+    string led1Current = "";
+
+    [ObservableProperty]
+    string led2Current = "";
+
     public double[] analogVoltage = new double[6]; // A00-A05 in millivolts
                                                    // checksum = sum of characters 3 to 33, mod 1000, sent as characters 34-36
     public bool IsValidPacket(string packet)

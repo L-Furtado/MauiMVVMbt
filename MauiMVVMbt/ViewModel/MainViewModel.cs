@@ -22,6 +22,7 @@ public partial class MainViewModel : ObservableObject
 {
     // ---------- [DATA] ----------
     public SolarData SolarData { get; } = new SolarData();
+    SolarBoard solar = new SolarBoard();
     [ObservableProperty] int goodPackets;// packet numbers that arrived in order
     [ObservableProperty] int badPackets; // packet numbers that failed the checksum test
     [ObservableProperty] int skippedPackets; // packet numbers that never arrived
@@ -322,6 +323,39 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    // LED states
+    bool led1On = false;
+    bool led2On = false;
+
+    [RelayCommand]
+    async Task ToggleLed1Async()
+    {
+        led1On = !led1On;
+        await UpdateLeds();
+    }
+
+    [RelayCommand]
+    async Task ToggleLed2Async()
+    {
+        led2On = !led2On;
+        await UpdateLeds();
+    }
+
+    // Send the correct packet for both LEDs
+    async Task UpdateLeds()
+    {
+        if (led1On && led2On)
+            SendText = "###0011194";
+        else if (led1On)
+            SendText = "###0111195";
+        else if (led2On)
+            SendText = "###1011195";
+        else
+            SendText = "###1111196";
+
+        await SendAsync();
+    }
+
     // [DATA] check, count, parse and display a packet (runs on the UI thread)
     void ProcessPacket(string newPacket)
     {
@@ -347,6 +381,32 @@ public partial class MainViewModel : ObservableObject
         SolarData.ValidPacket = RawPacket;
         SolarData.ParseSolarData(newPacket);
         SolarData.SolarVoltage = SolarData.GetVoltage(SolarData.analogVoltage[0]);
+        // Calculate battery voltage
+        SolarData.BatteryVoltage = SolarData.GetVoltage(
+            solar.BatteryVoltage(SolarData.analogVoltage[1],
+                                 SolarData.analogVoltage[2]));
+
+        // Calculate battery current
+        SolarData.BatteryCurrent = solar.BatteryCurrent(
+            SolarData.analogVoltage[5]).ToString("0.00 mA");
+
+        // Calculate LED currents
+        SolarData.Led1Current = solar.LedCurrent(
+            SolarData.analogVoltage[1],
+            SolarData.analogVoltage[4]).ToString("0.00 mA");
+
+        SolarData.Led2Current = solar.LedCurrent(
+            SolarData.analogVoltage[1],
+            SolarData.analogVoltage[3]).ToString("0.00 mA");
+
+        // Display all six analog inputs in mV
+        SolarData.AnalogReadings = "";
+
+        for (int i = 0; i < 6; i++)
+        {
+            SolarData.AnalogReadings +=
+                $"A{i}: {SolarData.analogVoltage[i]:0} mV\n";
+        }
     }
     // [DATA] good packets per second, published once a second
     void UpdatePacketRate()

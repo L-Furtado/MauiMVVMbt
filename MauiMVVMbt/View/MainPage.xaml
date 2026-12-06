@@ -5,12 +5,41 @@
              x:Class="MauiMVVMbt.View.MainPage"
              Title="Solar Data"
              x:DataType="viewmodels:MainViewModel">
-    <VerticalStackLayout Padding="20" Spacing="10">
-        <Label Text="Solar Data" FontSize="24"/>
-        <Label Text="{Binding SolarData.ValidPacket}" FontFamily="Consolas"/>
-        <HorizontalStackLayout Spacing="10" Margin="0,20,0,0">
-            <Label Text="Solar voltage" FontSize="20" VerticalOptions="Center"/>
-            <Label Text="{Binding SolarData.SolarVoltage}" FontSize="32" FontAttributes="Bold"/>
+
+    <VerticalStackLayout Padding="20" Spacing="15">
+
+        <Label Text="Solar Power Plant" FontSize="28"/>
+
+        <Label Text="Solar Voltage" FontSize="18"/>
+        <Label Text="{Binding SolarData.SolarVoltage}"
+               FontSize="28"/>
+
+        <Label Text="Battery Voltage" FontSize="18"/>
+        <Label Text="{Binding SolarData.BatteryVoltage}"
+               FontSize="28"/>
+
+        <Label Text="Battery Current" FontSize="18"/>
+        <Label Text="{Binding SolarData.BatteryCurrent}"
+               FontSize="28"/>
+
+        <Label Text="LED 1 Current" FontSize="18"/>
+        <Label Text="{Binding SolarData.Led1Current}"
+               FontSize="28"/>
+
+        <Label Text="LED 2 Current" FontSize="18"/>
+        <Label Text="{Binding SolarData.Led2Current}"
+               FontSize="28"/>
+        <HorizontalStackLayout Spacing="15">
+
+            <Button Text="Toggle LED 1"
+            Command="{Binding ToggleLed1Command}"/>
+
+            <Button Text="Toggle LED 2"
+            Command="{Binding ToggleLed2Command}"/>
+
         </HorizontalStackLayout>
+
+        <Label Text="{Binding SendStatus}"/>
+
     </VerticalStackLayout>
 </ContentPage>

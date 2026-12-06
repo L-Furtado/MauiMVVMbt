@@ -9,6 +9,8 @@
         <Label Text="Raw Data" FontSize="24"/>
         <Label Text="{Binding BleStatus}"/>
         <Label Text="{Binding RawPacket}" FontFamily="Consolas" FontSize="16"/>
+        <Label Text="{Binding SolarData.AnalogReadings}"
+       FontSize="18"/>
         <HorizontalStackLayout>
             <Label Text="Packets received: "/>
             <Label Text="{Binding PacketCount}"/>
