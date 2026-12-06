@@ -17,6 +17,8 @@ using System.Text;
 using System.Threading.Tasks;
 using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
+using LiveChartsCore.SkiaSharpView.Painting;
+using SkiaSharp;
 
 namespace MauiMVVMbt.ViewModel;
 
@@ -33,15 +35,61 @@ public partial class MainViewModel : ObservableObject
     int lastPacketNumber = -1; // 000-999, then wraps back to 000
     int packetsThisSecond; // counts good packets for the current second
     readonly Stopwatch rateTimer = new(); // counts the milliseconds for the current second
-    // Graph data
+    // Six live analog graphs
+    readonly ObservableCollection<double>[] channelData =
+    new ObservableCollection<double>[6];
+
+    readonly SKColor[] channelColors =
+    {
+    SKColors.Red,
+    SKColors.Green,
+    SKColors.Blue,
+    SKColors.Orange,
+    SKColors.Gold,
+    SKColors.Purple
+};
+
+    [ObservableProperty]
+    int numberOfPoints = 1000;
+
     public ISeries[] SeriesCollection { get; private set; } =
-        new ISeries[]
+        Array.Empty<ISeries>();
+
+    void SetupGraphView()
     {
-    new LineSeries<double>
-    {
-        Values = new double[] { 2, 5, 3, 6, 4 }
+        var series = new ISeries[6];
+
+        for (int i = 0; i < 6; i++)
+        {
+            channelData[i] = new ObservableCollection<double>();
+
+            series[i] = new LineSeries<double>
+            {
+                Name = $"A0{i}",
+                Values = channelData[i],
+                Stroke = new SolidColorPaint(channelColors[i])
+                {
+                    StrokeThickness = 3
+                },
+                GeometryFill = null,
+                GeometryStroke = null,
+                Fill = null
+            };
+        }
+
+        SeriesCollection = series;
     }
-    };
+
+    void UpdateGraph()
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            channelData[i].Add(SolarData.analogVoltage[i]);
+
+            while (channelData[i].Count > NumberOfPoints)
+                channelData[i].RemoveAt(0);
+        }
+    }
 
     // ---------- [BLUETOOTH] ----------
     readonly IBluetoothLE bluetoothLE = CrossBluetoothLE.Current; // the Bluetooth radio
@@ -60,6 +108,7 @@ public partial class MainViewModel : ObservableObject
 
     public MainViewModel()
     {
+        SetupGraphView();
         BleStatus = $"Bluetooth: {bluetoothLE.State}"; // show the initial state of the Bluetooth radio
         bluetoothLE.StateChanged += (s, e) => // update the status when the radio is turned on or off
             MainThread.BeginInvokeOnMainThread(() => BleStatus = $"Bluetooth: {e.NewState}");
@@ -418,6 +467,7 @@ public partial class MainViewModel : ObservableObject
             SolarData.AnalogReadings +=
                 $"A{i}: {SolarData.analogVoltage[i]:0} mV\n";
         }
+        UpdateGraph(); // update the six live graphs with the new analog readings
     }
     // [DATA] good packets per second, published once a second
     void UpdatePacketRate()
