@@ -23,4 +23,18 @@ public class SolarBoard
     {
         return Math.Max(0, (a1 - anode) / 100);
     }
+
+    // Build control packet and calculate checksum
+    public static string ControlPacket(bool led1On, bool led2On,
+        bool d08High = true, bool d09High = true)
+    {
+        string bits = $"{(led1On ? '0' : '1')}{(led2On ? '0' : '1')}{(d08High ? '1' : '0')}{(d09High ? '1' : '0')}";
+
+        int checksum = 0;
+
+        foreach (char c in bits)
+            checksum += c;
+
+        return $"###{bits}{checksum % 1000:D3}";
+    }
 }
