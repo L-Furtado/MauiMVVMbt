@@ -3,8 +3,8 @@
 public class SolarBoard
 {
     // Amplifier calibration values
-    public double zero = 1500;
-    public double scale = 15;
+    public double zero = 1542;
+    public double scale = 16.67;
 
     // Calculate battery voltage in mV
     public double BatteryVoltage(double a1, double a2)
