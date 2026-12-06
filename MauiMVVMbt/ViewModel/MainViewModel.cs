@@ -15,6 +15,8 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using LiveChartsCore;
+using LiveChartsCore.SkiaSharpView;
 
 namespace MauiMVVMbt.ViewModel;
 
@@ -31,6 +33,15 @@ public partial class MainViewModel : ObservableObject
     int lastPacketNumber = -1; // 000-999, then wraps back to 000
     int packetsThisSecond; // counts good packets for the current second
     readonly Stopwatch rateTimer = new(); // counts the milliseconds for the current second
+    // Graph data
+    public ISeries[] SeriesCollection { get; private set; } =
+        new ISeries[]
+    {
+    new LineSeries<double>
+    {
+        Values = new double[] { 2, 5, 3, 6, 4 }
+    }
+    };
 
     // ---------- [BLUETOOTH] ----------
     readonly IBluetoothLE bluetoothLE = CrossBluetoothLE.Current; // the Bluetooth radio
