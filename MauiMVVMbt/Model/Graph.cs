@@ -5,14 +5,16 @@ using SkiaSharp;
 
 namespace MauiMVVMbtDemo.Model;
 
-public class Graph
+public class Graph //
 {
-    public ObservableCollection<double> Data = new();
+    //store graph readings
+    public ObservableCollection<double> Data = new(); // 
 
-    public LineSeries<double> Series;
+    //store the line series
+    public LineSeries<double> Series; //
 
     // Create a new graph
-    public Graph(string name, SKColor color)
+    public Graph(string name, SKColor color) //
     {
         Series = new LineSeries<double>
         {
@@ -28,11 +30,13 @@ public class Graph
         };
     }
 
-    // Add a reading and remove old readings
-    public void AddPoint(double value, int numberOfPoints)
+    // Add a reading and remove old readings 
+    public void AddPoint(double value, int numberOfPoints) //
     {
+        //add new reading
         Data.Add(value);
 
+        //remove old readings if there are too many
         while (Data.Count > Math.Max(1, numberOfPoints))
             Data.RemoveAt(0);
     }

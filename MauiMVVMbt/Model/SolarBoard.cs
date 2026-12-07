@@ -2,7 +2,7 @@
 
 public class SolarBoard
 {
-    // Amplifier calibration values
+    // Set calibration values
     public double zero = 1542;
     public double scale = 16.67;
 
@@ -28,13 +28,15 @@ public class SolarBoard
     public static string ControlPacket(bool led1On, bool led2On,
         bool d08High = true, bool d09High = true)
     {
+        //convert settings into bits
         string bits = $"{(led1On ? '0' : '1')}{(led2On ? '0' : '1')}{(d08High ? '1' : '0')}{(d09High ? '1' : '0')}";
 
         int checksum = 0;
 
+        //add bits to calculate checksum
         foreach (char c in bits)
             checksum += c;
-
+        //return packet with checksum
         return $"###{bits}{checksum % 1000:D3}";
     }
 }
