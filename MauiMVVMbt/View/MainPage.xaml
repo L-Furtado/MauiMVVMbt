@@ -5,74 +5,87 @@
              x:Class="MauiMVVMbt.View.MainPage"
              Title="Solar Data"
              x:DataType="viewmodels:MainViewModel">
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="15">
 
-    <VerticalStackLayout Padding="20" Spacing="15">
+            <Label Text="Solar Power Plant" FontSize="28"/>
 
-        <Label Text="Solar Power Plant" FontSize="28"/>
-
-        <Label Text="Solar Voltage" FontSize="18"/>
-        <Label Text="{Binding SolarData.SolarVoltage}"
+            <Label Text="Solar Voltage" FontSize="18"/>
+            <Label Text="{Binding SolarData.SolarVoltage}"
                FontSize="28"/>
 
-        <Label Text="Solar Current" FontSize="18"/>
-        <Label Text="{Binding SolarData.SolarCurrent}"
-               FontSize="28"/>
-        
-        <Label Text="Battery Voltage" FontSize="18"/>
-        <Label Text="{Binding SolarData.BatteryVoltage}"
+            <Label Text="Solar Current" FontSize="18"/>
+            <Label Text="{Binding SolarData.SolarCurrent}"
                FontSize="28"/>
 
-        <Label Text="Battery Current" FontSize="18"/>
-        <Label Text="{Binding SolarData.BatteryCurrent}"
+            <Label Text="Battery Voltage" FontSize="18"/>
+            <Label Text="{Binding SolarData.BatteryVoltage}"
                FontSize="28"/>
 
-        <Label Text="LED 1 Current" FontSize="18"/>
-        <Label Text="{Binding SolarData.Led1Current}"
+            <Label Text="Battery Current" FontSize="18"/>
+            <Label Text="{Binding SolarData.BatteryCurrent}"
                FontSize="28"/>
 
-        <Label Text="LED 2 Current" FontSize="18"/>
-        <Label Text="{Binding SolarData.Led2Current}"
+            <Label Text="LED 1 Current" FontSize="18"/>
+            <Label Text="{Binding SolarData.Led1Current}"
                FontSize="28"/>
-        <!-- Sliding window average controls -->
-        <HorizontalStackLayout Spacing="6"
+
+            <Label Text="LED 2 Current" FontSize="18"/>
+            <Label Text="{Binding SolarData.Led2Current}"
+               FontSize="28"/>
+            <!-- Sliding window average controls -->
+            <HorizontalStackLayout Spacing="6"
                        HorizontalOptions="Center"
                        Margin="0,0,0,10">
 
-            <Label Text="Average"
+                <Label Text="Average"
            VerticalOptions="Center"/>
 
-            <Entry Text="{Binding SolarData.NumberOfSamples}"
+                <Entry Text="{Binding SolarData.NumberOfSamples}"
            Keyboard="Numeric"
            WidthRequest="70"/>
 
-            <Label Text="readings"
+                <Label Text="readings"
            VerticalOptions="Center"/>
 
-        </HorizontalStackLayout>
-        <HorizontalStackLayout Spacing="15">
+            </HorizontalStackLayout>
+            <HorizontalStackLayout Spacing="15">
 
-            <Button Text="Toggle LED 1"
+                <Button Text="Toggle LED 1"
             Command="{Binding ToggleLed1Command}"/>
 
-            <Button Text="Toggle LED 2"
+                <Button Text="Toggle LED 2"
             Command="{Binding ToggleLed2Command}"/>
 
-        </HorizontalStackLayout>
+            </HorizontalStackLayout>
 
-        <!-- Battery protection -->
-        <Label Text="Battery Protection" FontSize="18"/>
+            <!-- Battery protection -->
+            <Label Text="Battery Protection" FontSize="18"/>
 
-        <Label Text="{Binding MinimumBatteryVoltage,
+            <Label Text="{Binding MinimumBatteryVoltage,
        StringFormat='Minimum voltage: {0:0.00} V'}"/>
 
-        <Slider Minimum="0.5"
+            <Slider Minimum="0.5"
         Maximum="2.5"
         Value="{Binding MinimumBatteryVoltage}"/>
 
-        <Label Text="{Binding BatteryProtectionStatus}"/>
-        
-        <Label Text="{Binding SendStatus}"/>
+            <Label Text="{Binding BatteryProtectionStatus}"/>
 
-        
-    </VerticalStackLayout>
+            <!-- Data logging -->
+            <Label Text="Data Logging" FontSize="18"/>
+
+            <Button Text="Start / Stop Logging"
+        Command="{Binding ToggleLoggingCommand}"/>
+
+            <Label Text="{Binding LoggingStatus}"/>
+
+            <Entry Text="{Binding LogFilePath}"
+       IsReadOnly="True"
+       FontSize="12"/>
+
+            <Label Text="{Binding SendStatus}"/>
+
+
+        </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>

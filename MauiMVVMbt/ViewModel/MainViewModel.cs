@@ -19,6 +19,8 @@ using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using SkiaSharp;
+using System.IO;
+using Microsoft.Maui.Storage;
 
 namespace MauiMVVMbt.ViewModel;
 
@@ -384,6 +386,16 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     string batteryProtectionStatus = "Waiting for data";
 
+    // Data logging
+    bool isLogging = false;
+    DateTime lastLogTime = DateTime.MinValue;
+
+    [ObservableProperty]
+    string loggingStatus = "Logging stopped";
+
+    [ObservableProperty]
+    string logFilePath = "";
+
     bool updatingLeds = false;
 
     [RelayCommand]
@@ -457,6 +469,67 @@ public partial class MainViewModel : ObservableObject
         else
         {
             BatteryProtectionStatus = "Battery voltage OK";
+        }
+    }
+
+    // Start or stop CSV data logging
+    [RelayCommand]
+    void ToggleLogging()
+    {
+        if (isLogging)
+        {
+            isLogging = false;
+            LoggingStatus = "Logging stopped";
+        }
+        else
+        {
+            LogFilePath = Path.Combine(
+                FileSystem.AppDataDirectory,
+                $"Solar_{DateTime.Now:yyyyMMdd_HHmmss_fff}.csv");
+
+            try
+            {
+                File.WriteAllText(LogFilePath,
+                    "Time,Solar Voltage (V),Battery Voltage (V)," +
+                    "Solar Current (mA),Battery Current (mA)," +
+                    "LED 1 Current (mA),LED 2 Current (mA)\n");
+
+                isLogging = true;
+                lastLogTime = DateTime.MinValue;
+                LoggingStatus = "Recording data";
+            }
+            catch (Exception ex)
+            {
+                LoggingStatus = ex.Message;
+            }
+        }
+    }
+
+    // Record one set of measurements every second
+    void LogData(double solarCurrent, double batteryCurrent,
+                 double led1Current, double led2Current)
+    {
+        if (!isLogging)
+            return;
+
+        if ((DateTime.Now - lastLogTime).TotalSeconds < 1)
+            return;
+
+        double solarVoltage = SolarData.analogVoltage[0] / 1000.0;
+        double batteryVoltage = SolarData.GetSupercapMilliVolts() / 1000.0;
+
+        string row = FormattableString.Invariant(
+            $"{DateTime.Now:HH:mm:ss},{solarVoltage:0.000},{batteryVoltage:0.000},{solarCurrent:0.00},{batteryCurrent:0.00},{led1Current:0.00},{led2Current:0.00}\n");
+
+        try
+        {
+            File.AppendAllText(LogFilePath, row);
+            lastLogTime = DateTime.Now;
+        }
+        catch (Exception ex)
+        {
+            isLogging = false;
+            LoggingStatus = ex.Message;
         }
     }
 
@@ -622,6 +695,7 @@ public partial class MainViewModel : ObservableObject
         SolarData.Led1Current = led1Current.ToString("0.00 mA");
         SolarData.Led2Current = led2Current.ToString("0.00 mA");
         SolarData.SolarCurrent = solarCurrent.ToString("0.00 mA");
+        LogData(solarCurrent, batteryCurrent, led1Current, led2Current);
         // Display all six analog inputs in mV
         SolarData.AnalogReadings = "";
 
