@@ -479,6 +479,7 @@ public partial class MainViewModel : ObservableObject
         lastPacketNumber = -1;
         packetsThisSecond = 0;
         rateTimer.Reset();
+        SolarData.ResetAverage();
     }
 
 }
