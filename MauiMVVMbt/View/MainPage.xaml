@@ -59,6 +59,18 @@
 
         </HorizontalStackLayout>
 
+        <!-- Battery protection -->
+        <Label Text="Battery Protection" FontSize="18"/>
+
+        <Label Text="{Binding MinimumBatteryVoltage,
+       StringFormat='Minimum voltage: {0:0.00} V'}"/>
+
+        <Slider Minimum="0.5"
+        Maximum="2.5"
+        Value="{Binding MinimumBatteryVoltage}"/>
+
+        <Label Text="{Binding BatteryProtectionStatus}"/>
+        
         <Label Text="{Binding SendStatus}"/>
 
         

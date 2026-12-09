@@ -377,9 +377,25 @@ public partial class MainViewModel : ObservableObject
     bool led1On = false;
     bool led2On = false;
 
+    // Battery protection
+    [ObservableProperty]
+    double minimumBatteryVoltage = 1.50;
+
+    [ObservableProperty]
+    string batteryProtectionStatus = "Waiting for data";
+
+    bool updatingLeds = false;
+
     [RelayCommand]
     async Task ToggleLed1Async()
     {
+        if (!IsConnected || updatingLeds || GoodPackets == 0)
+            return;
+
+        if (!led1On && SolarData.GetSupercapMilliVolts() / 1000.0
+            < MinimumBatteryVoltage)
+            return;
+
         led1On = !led1On;
         await UpdateLeds();
     }
@@ -387,6 +403,13 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     async Task ToggleLed2Async()
     {
+        if (!IsConnected || updatingLeds || GoodPackets == 0)
+            return;
+
+        if (!led2On && SolarData.GetSupercapMilliVolts() / 1000.0
+            < MinimumBatteryVoltage)
+            return;
+
         led2On = !led2On;
         await UpdateLeds();
     }
@@ -403,7 +426,38 @@ public partial class MainViewModel : ObservableObject
         else
             SendText = "###1111196";
 
-        await SendAsync();
+        updatingLeds = true;
+
+        try
+        {
+            await SendAsync();
+        }
+        finally
+        {
+            updatingLeds = false;
+        }
+    }
+
+    // Automatically turn off loads when battery voltage is low
+    async Task CheckBatteryProtectionAsync()
+    {
+        double voltage = SolarData.GetSupercapMilliVolts() / 1000.0;
+
+        if (voltage < MinimumBatteryVoltage)
+        {
+            BatteryProtectionStatus = "Low voltage - loads blocked";
+
+            if (IsConnected && !updatingLeds && (led1On || led2On))
+            {
+                led1On = false;
+                led2On = false;
+                await UpdateLeds();
+            }
+        }
+        else
+        {
+            BatteryProtectionStatus = "Battery voltage OK";
+        }
     }
 
     // ---------- [TRIM] [CALIBRATION] Vref (R6), the zero, the scale and the R7 gain (Raw Data page) ----------
@@ -578,6 +632,7 @@ public partial class MainViewModel : ObservableObject
         }
         UpdateGraph(); // update the six live graphs with the new analog readings
         UpdateTrimDisplay();
+        _ = CheckBatteryProtectionAsync();
     }
     // [DATA] good packets per second, published once a second
     void UpdatePacketRate()
