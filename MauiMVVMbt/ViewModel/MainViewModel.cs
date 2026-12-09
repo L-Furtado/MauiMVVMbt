@@ -26,7 +26,6 @@ public partial class MainViewModel : ObservableObject
 {
     // ---------- [DATA] ----------
     public SolarData SolarData { get; } = new SolarData();
-    SolarBoard solar = new SolarBoard();
     [ObservableProperty] int goodPackets;// packet numbers that arrived in order
     [ObservableProperty] int badPackets; // packet numbers that failed the checksum test
     [ObservableProperty] int skippedPackets; // packet numbers that never arrived
@@ -95,6 +94,11 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel()
     {
         SetupGraphView();
+        SelectedR7Index = Math.Clamp(Microsoft.Maui.Storage.Preferences.Default.Get(R7ChoiceKey, SolarBoard.DefaultR7Choice),
+        0, SolarBoard.R7Choices.Length - 1);
+
+        ApplyR7Choice();
+
         BleStatus = $"Bluetooth: {bluetoothLE.State}"; // show the initial state of the Bluetooth radio
         bluetoothLE.StateChanged += (s, e) => // update the status when the radio is turned on or off
             MainThread.BeginInvokeOnMainThread(() => BleStatus = $"Bluetooth: {e.NewState}");
@@ -402,6 +406,126 @@ public partial class MainViewModel : ObservableObject
         await SendAsync();
     }
 
+    // ---------- [TRIM] [CALIBRATION] Vref (R6), the zero, the scale and the R7 gain (Raw Data page) ----------
+    // With no current flowing (panel covered, both LEDs off), A05 = U1C gain x Vref.
+    //   R6:        turn the trimmer until U1 reads 1000 mV (A05 = 1500 mV with R7 = 20k)
+    //   Set zero:  saves A05 now as the zero
+    //   Set scale: panel covered, LEDs on: scale (mV per mA) = (zero - A05) / LED current
+    const string R7ChoiceKey = "V6R7Choice";
+
+    [ObservableProperty] string trimSupplyText = "Supercap ---- mV";
+    [ObservableProperty] string trimA5Text = "A05 ---- mV";
+    [ObservableProperty] string trimU1Text = "U1 ---- mV";
+    [ObservableProperty] string zeroText = "";
+    [ObservableProperty] string scaleText = "";
+    [ObservableProperty] string rangeText = "";
+    [ObservableProperty] string r6TargetText = "";
+
+    // [SOLAR] the R7 choices for the picker on the Raw Data page
+    public R7Choice[] R7Choices => SolarBoard.R7Choices;
+
+    [ObservableProperty] int selectedR7Index = SolarBoard.DefaultR7Choice;
+
+    // a new R7 was picked: save the choice and use it
+    partial void OnSelectedR7IndexChanged(int value)
+    {
+        if (value < 0 || value >= SolarBoard.R7Choices.Length)
+            return;
+        Microsoft.Maui.Storage.Preferences.Default.Set(R7ChoiceKey, value);
+        ApplyR7Choice();
+    }
+
+    // use the chosen R7: new gain, and the zero and scale saved for it
+    void ApplyR7Choice()
+    {
+        int index = Math.Clamp(SelectedR7Index, 0, SolarBoard.R7Choices.Length - 1);
+        SolarBoard.R7Ohms = SolarBoard.R7Choices[index].Ohms;
+        CurrentCalibration.Load();
+        R6TargetText = $"R6 target: U1 = {SolarBoard.VrefMilliVolts:0} mV (A05 = {SolarBoard.NominalZeroMilliVolts:0} mV) with no current";
+        UpdateCalibrationText();
+    }
+
+    // show the zero, the scale and the range they give
+    void UpdateCalibrationText()
+    {
+        string zeroSource = CurrentCalibration.ZeroIsMeasured ? "measured" : "design value: press Set zero";
+        ZeroText = $"Zero: A05 {CurrentCalibration.ZeroMilliVolts:0.0} mV ({zeroSource})";
+        string scaleSource = CurrentCalibration.ScaleIsSetOnDevice ? "set on this device" : "design value: press Set scale";
+        ScaleText = $"Scale: {CurrentCalibration.MilliVoltsPerMilliAmp:0.00} mV per mA, shunt path {CurrentCalibration.ShuntOhms * 1000:0.0} mohm ({scaleSource})";
+        RangeText = $"Range: {CurrentCalibration.MinMilliAmps:0} to +{CurrentCalibration.MaxMilliAmps:0} mA";
+    }
+
+    // live readings for trimming R6 (called from ProcessPacket)
+    void UpdateTrimDisplay()
+    {
+        double supply = SolarData.GetSupercapMilliVolts();
+        double a5 = SolarData.analogVoltage[SolarBoard.CurrentIndex];
+        TrimSupplyText = $"Supercap {supply:0} mV";
+        TrimA5Text = $"A05 {a5:0.0} mV";
+        TrimU1Text = $"U1 {a5 / SolarBoard.BufferGain:0.0} mV";    // A05 = U1C gain x U1
+    }
+
+    // [CALIBRATION] save A05 now as the zero; only allowed while no current flows
+    [RelayCommand]
+    void SetZero()
+    {
+        double[] mv = SolarData.analogVoltage;
+        if (GoodPackets == 0)
+        {
+            ZeroText = "Set zero: connect to the board first";
+            return;
+        }
+        if (!SolarBoard.IsZeroCurrent(mv[SolarBoard.PanelIndex], mv[SolarBoard.SupercapPlusIndex], led1On, led2On))
+        {
+            ZeroText = "Set zero: turn both LEDs off and cover the panel first";
+            return;
+        }
+        CurrentCalibration.SetZero(mv[SolarBoard.CurrentIndex]);
+        UpdateCalibrationText();
+    }
+
+    [RelayCommand]
+    void ResetZero()
+    {
+        CurrentCalibration.ResetZero();
+        UpdateCalibrationText();
+    }
+
+    // [CALIBRATION] set the scale from the LED current: panel covered, one or both LEDs on
+    [RelayCommand]
+    void SetScale()
+    {
+        double[] mv = SolarData.analogVoltage;
+        if (GoodPackets == 0)
+        {
+            ScaleText = "Set scale: connect to the board first";
+            return;
+        }
+        if (!led1On && !led2On)
+        {
+            ScaleText = "Set scale: turn one or both LEDs on first (panel covered)";
+            return;
+        }
+        if (mv[SolarBoard.PanelIndex] - mv[SolarBoard.SupercapPlusIndex] >= SolarBoard.DiodeOffMilliVolts)
+        {
+            ScaleText = "Set scale: cover the panel first";
+            return;
+        }
+        double ledMilliAmps = (led1On ? SolarData.GetLedCurrent(SolarBoard.Led1AnodeIndex) : 0) +
+                              (led2On ? SolarData.GetLedCurrent(SolarBoard.Led2AnodeIndex) : 0);
+        string? problem = CurrentCalibration.SetScale(mv[SolarBoard.CurrentIndex], ledMilliAmps);
+        ScaleText = problem != null ? "Set scale: " + problem : ScaleText;
+        if (problem == null)
+            UpdateCalibrationText();
+    }
+
+    [RelayCommand]
+    void ResetScale()
+    {
+        CurrentCalibration.ResetScale();
+        UpdateCalibrationText();
+    }
+
     // [DATA] check, count, parse and display a packet (runs on the UI thread)
     void ProcessPacket(string newPacket)
     {
@@ -429,22 +553,18 @@ public partial class MainViewModel : ObservableObject
         SolarData.SolarVoltage = SolarData.GetVoltage(SolarData.analogVoltage[0]);
         // Calculate battery voltage
         SolarData.BatteryVoltage = SolarData.GetVoltage(
-            solar.BatteryVoltage(SolarData.analogVoltage[1],
-                                 SolarData.analogVoltage[2]));
+            SolarData.GetSupercapMilliVolts());
 
-        // Calculate battery current
-        SolarData.BatteryCurrent = solar.BatteryCurrent(
-            SolarData.analogVoltage[5]).ToString("0.00 mA");
+        // Calculate calibrated battery current
+        SolarData.BatteryCurrent = SolarData.GetBatteryCurrent()
+            .ToString("0.00 mA");
 
         // Calculate LED currents
-        SolarData.Led1Current = solar.LedCurrent(
-            SolarData.analogVoltage[1],
-            SolarData.analogVoltage[4]).ToString("0.00 mA");
+        SolarData.Led1Current = SolarData.GetLedCurrent(
+            SolarBoard.Led1AnodeIndex).ToString("0.00 mA");
 
-        SolarData.Led2Current = solar.LedCurrent(
-            SolarData.analogVoltage[1],
-            SolarData.analogVoltage[3]).ToString("0.00 mA");
-
+        SolarData.Led2Current = SolarData.GetLedCurrent(
+            SolarBoard.Led2AnodeIndex).ToString("0.00 mA");
         // Display all six analog inputs in mV
         SolarData.AnalogReadings = "";
 
@@ -454,6 +574,7 @@ public partial class MainViewModel : ObservableObject
                 $"A{i}: {SolarData.analogVoltage[i]:0} mV\n";
         }
         UpdateGraph(); // update the six live graphs with the new analog readings
+        UpdateTrimDisplay();
     }
     // [DATA] good packets per second, published once a second
     void UpdatePacketRate()

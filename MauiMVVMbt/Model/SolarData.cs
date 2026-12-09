@@ -125,4 +125,23 @@ public partial class SolarData : ObservableObject
 
     //convert millivolts to volts
     public string GetVoltage(double milliVolts) => (milliVolts / 1000.0).ToString("0.00 V");
+    // Calculate supercapacitor voltage in mV
+    public double GetSupercapMilliVolts() =>
+        SolarBoard.SupercapMilliVolts(
+            analogVoltage[SolarBoard.SupercapPlusIndex],
+            analogVoltage[SolarBoard.ShuntTopIndex]);
+
+    // Calculate calibrated battery current
+    public double GetBatteryCurrent() =>
+        CurrentCalibration.BatteryMilliAmps(analogVoltage);
+
+    // Calculate LED current
+    public double GetLedCurrent(int anodeIndex)
+    {
+        double milliAmps = SolarBoard.LedMilliAmps(
+            analogVoltage[SolarBoard.SupercapPlusIndex],
+            analogVoltage[anodeIndex]);
+
+        return Math.Max(0, milliAmps);
+    }
 }
