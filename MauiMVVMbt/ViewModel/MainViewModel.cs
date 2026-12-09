@@ -555,16 +555,19 @@ public partial class MainViewModel : ObservableObject
         SolarData.BatteryVoltage = SolarData.GetVoltage(
             SolarData.GetSupercapMilliVolts());
 
-        // Calculate calibrated battery current
-        SolarData.BatteryCurrent = SolarData.GetBatteryCurrent()
-            .ToString("0.00 mA");
+        // Calculate currents in mA
+        double batteryCurrent = SolarData.GetBatteryCurrent();
+        double led1Current = SolarData.GetLedCurrent(SolarBoard.Led1AnodeIndex);
+        double led2Current = SolarData.GetLedCurrent(SolarBoard.Led2AnodeIndex);
 
-        // Calculate LED currents
-        SolarData.Led1Current = SolarData.GetLedCurrent(
-            SolarBoard.Led1AnodeIndex).ToString("0.00 mA");
+        // Calculate solar current using KCL
+        double solarCurrent = batteryCurrent + led1Current + led2Current;
 
-        SolarData.Led2Current = SolarData.GetLedCurrent(
-            SolarBoard.Led2AnodeIndex).ToString("0.00 mA");
+        // Display currents
+        SolarData.BatteryCurrent = batteryCurrent.ToString("0.00 mA");
+        SolarData.Led1Current = led1Current.ToString("0.00 mA");
+        SolarData.Led2Current = led2Current.ToString("0.00 mA");
+        SolarData.SolarCurrent = solarCurrent.ToString("0.00 mA");
         // Display all six analog inputs in mV
         SolarData.AnalogReadings = "";
 

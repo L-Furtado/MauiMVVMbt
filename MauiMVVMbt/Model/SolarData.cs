@@ -18,6 +18,9 @@ public partial class SolarData : ObservableObject
     //store battery current
     [ObservableProperty]
     string batteryCurrent = "";
+    //store panel current
+    [ObservableProperty]
+    string solarCurrent = "";
     //store LED 1 current
     [ObservableProperty]
     string led1Current = "";
