@@ -343,41 +343,60 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     async Task SendAsync()
     {
-        // [SEND] 1. check there is a connection and something to send
+        await SendPacketAsync(SendText);
+    }
+
+    public async Task<bool> SendPacketAsync(string messageOut)
+    {
         ICharacteristic? characteristic = packetCharacteristic;
+
         if (characteristic == null)
         {
             SendStatus = "Not connected - connect first";
-            return;
+            return false;
         }
-        if (string.IsNullOrWhiteSpace(SendText))
+
+        if (string.IsNullOrWhiteSpace(messageOut))
         {
             SendStatus = "Nothing to send";
-            return;
+            return false;
         }
-        // [SEND] 2. add \r\n like the USB version and convert to ASCII bytes
-        string messageOut = SendText.Trim() + "\r\n";
+
+        messageOut = messageOut.Trim() + "\r\n";
         byte[] messageBytes = Encoding.ASCII.GetBytes(messageOut);
+
         if (messageBytes.Length > BleConstants.MAX_WRITE_LENGTH)
         {
-            SendStatus = $"Too long - the Meadow accepts up to {BleConstants.MAX_WRITE_LENGTH} characters";
-            return;
+            SendStatus = "Message too long";
+            return false;
         }
-        // [SEND] 3. write it - the Meadow runs BluetoothMessage_Received on every write
+
         try
         {
             await characteristic.WriteAsync(messageBytes);
             SendStatus = $"Sent {messageOut.TrimEnd()}";
+            return true;
         }
         catch (Exception ex)
         {
             SendStatus = $"Send failed: {ex.Message}";
+            return false;
         }
     }
 
     // LED states
     bool led1On = false;
     bool led2On = false;
+
+    // LED images by howardthegeek, Openclipart (CC0)
+    // https://openclipart.org/detail/248021/red-led-lamp-on
+    // https://openclipart.org/detail/248019/red-led-lamp
+
+    [ObservableProperty]
+    string led1Image = "ledoff.png";
+
+    [ObservableProperty]
+    string led2Image = "ledoff.png";
 
     // Battery protection
     [ObservableProperty]
@@ -408,8 +427,7 @@ public partial class MainViewModel : ObservableObject
             < MinimumBatteryVoltage)
             return;
 
-        led1On = !led1On;
-        await UpdateLeds();
+        await SetLedsAsync(!led1On, led2On);
     }
 
     [RelayCommand]
@@ -422,27 +440,26 @@ public partial class MainViewModel : ObservableObject
             < MinimumBatteryVoltage)
             return;
 
-        led2On = !led2On;
-        await UpdateLeds();
+        await SetLedsAsync(led1On, !led2On);
     }
 
-    // Send the correct packet for both LEDs
-    async Task UpdateLeds()
+    // Send LED states and update pictures
+    async Task SetLedsAsync(bool led1, bool led2)
     {
-        if (led1On && led2On)
-            SendText = "###0011194";
-        else if (led1On)
-            SendText = "###0111195";
-        else if (led2On)
-            SendText = "###1011195";
-        else
-            SendText = "###1111196";
-
         updatingLeds = true;
 
         try
         {
-            await SendAsync();
+            SendText = SolarBoard.ControlPacket(led1, led2);
+
+            if (await SendPacketAsync(SendText))
+            {
+                led1On = led1;
+                led2On = led2;
+
+                Led1Image = led1On ? "ledon.png" : "ledoff.png";
+                Led2Image = led2On ? "ledon.png" : "ledoff.png";
+            }
         }
         finally
         {
@@ -461,9 +478,7 @@ public partial class MainViewModel : ObservableObject
 
             if (IsConnected && !updatingLeds && (led1On || led2On))
             {
-                led1On = false;
-                led2On = false;
-                await UpdateLeds();
+                await SetLedsAsync(false, false);
             }
         }
         else
