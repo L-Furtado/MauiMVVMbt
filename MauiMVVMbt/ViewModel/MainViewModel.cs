@@ -1,4 +1,10 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿// Based on the ECET230 Bluetooth application
+// and solar power plant guides by Wayne Mayes.
+// Extended with solar current calculation, automatic
+// battery protection, LED images and CSV logging.
+//Responsible for the primary program logic
+
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MauiMVVMbt.Helpers;
 using MauiMVVMbt.Utils;
@@ -417,6 +423,7 @@ public partial class MainViewModel : ObservableObject
 
     bool updatingLeds = false;
 
+    //controls LED 1 (active LOW)
     [RelayCommand]
     async Task ToggleLed1Async()
     {
@@ -430,6 +437,7 @@ public partial class MainViewModel : ObservableObject
         await SetLedsAsync(!led1On, led2On);
     }
 
+    //controls LED 2 (active LOW)
     [RelayCommand]
     async Task ToggleLed2Async()
     {
@@ -444,6 +452,8 @@ public partial class MainViewModel : ObservableObject
     }
 
     // Send LED states and update pictures
+    //adapted from Waynes LED image control code to work with battery protection:
+    //both manual control and auto protection use the same SetLEDsAsync method, so the images aer updated consistently
     async Task SetLedsAsync(bool led1, bool led2)
     {
         updatingLeds = true;
@@ -457,8 +467,8 @@ public partial class MainViewModel : ObservableObject
                 led1On = led1;
                 led2On = led2;
 
-                Led1Image = led1On ? "ledon.png" : "ledoff.png";
-                Led2Image = led2On ? "ledon.png" : "ledoff.png";
+                Led1Image = led1On ? "ledon.png" : "ledoff.png"; //if LED 1 is on, use the on image
+                Led2Image = led2On ? "ledon.png" : "ledoff.png"; //othewise, use the off image
             }
         }
         finally
@@ -468,17 +478,19 @@ public partial class MainViewModel : ObservableObject
     }
 
     // Automatically turn off loads when battery voltage is low
+    //automatic battery protection : everytime a apcket is received, the program compares the battery V to the threshold.
+    //if too low, auto turns both LEDs OFF
     async Task CheckBatteryProtectionAsync()
     {
-        double voltage = SolarData.GetSupercapMilliVolts() / 1000.0;
+        double voltage = SolarData.GetSupercapMilliVolts() / 1000.0; //converts mV to V
 
-        if (voltage < MinimumBatteryVoltage)
+        if (voltage < MinimumBatteryVoltage) //checks if protection is required
         {
             BatteryProtectionStatus = "Low voltage - loads blocked";
 
-            if (IsConnected && !updatingLeds && (led1On || led2On))
-            {
-                await SetLedsAsync(false, false);
+            if (IsConnected && !updatingLeds && (led1On || led2On)) //checks bluetooth connection and checks if another LED command is transmitting
+            {                                                       //also checks if an LED is already on
+                await SetLedsAsync(false, false);   //switch both LEDS off
             }
         }
         else
@@ -487,7 +499,7 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    // Start or stop CSV data logging
+    // Start or stop CSV excel sheet data logging
     [RelayCommand]
     void ToggleLogging()
     {
@@ -504,7 +516,7 @@ public partial class MainViewModel : ObservableObject
 
             try
             {
-                File.WriteAllText(LogFilePath,
+                File.WriteAllText(LogFilePath, //creates excel file and writes headings
                     "Time,Solar Voltage (V),Battery Voltage (V)," +
                     "Solar Current (mA),Battery Current (mA)," +
                     "LED 1 Current (mA),LED 2 Current (mA)\n");
@@ -520,11 +532,11 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    // Record one set of measurements every second
+    // Record one set of measurements every second for the excel sheet data logging
     void LogData(double solarCurrent, double batteryCurrent,
                  double led1Current, double led2Current)
     {
-        if (!isLogging)
+        if (!isLogging) //prevent logging if logging is disabled or not at least 1 sec has passed
             return;
 
         if ((DateTime.Now - lastLogTime).TotalSeconds < 1)
@@ -538,7 +550,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            File.AppendAllText(LogFilePath, row);
+            File.AppendAllText(LogFilePath, row); //append to not overwite the file and exiswting data
             lastLogTime = DateTime.Now;
         }
         catch (Exception ex)
@@ -669,8 +681,12 @@ public partial class MainViewModel : ObservableObject
     }
 
     // [DATA] check, count, parse and display a packet (runs on the UI thread)
+    //main method for program
+    //validates incoming packet, updates the packet counters, extracts the analog measurements, calculates the electrical values and updates the GUI
+    //also calls graphing, logging, and auto protection methods
     void ProcessPacket(string newPacket)
     {
+        //checks packet, if invalid increment the bad counter and exit the method
         PacketCount++;
         RawPacket = newPacket.TrimEnd('\r', '\n', '\0');
         if (!SolarData.IsValidPacket(newPacket) ||
@@ -688,6 +704,7 @@ public partial class MainViewModel : ObservableObject
         if (lastPacketNumber >= 0)
         SkippedPackets += (packetNumber - lastPacketNumber + 1000) % 1000 - 1;
         lastPacketNumber = packetNumber;
+        //checks for duplicate/skipped packets, once acepted extract the measurements and calculate the average vals
         GoodPackets++;
         UpdatePacketRate();
         SolarData.ValidPacket = RawPacket;
@@ -697,7 +714,7 @@ public partial class MainViewModel : ObservableObject
         SolarData.BatteryVoltage = SolarData.GetVoltage(
             SolarData.GetSupercapMilliVolts());
 
-        // Calculate currents in mA
+        // Calculate currents in mA using Kirchoff's current law to get solar current
         double batteryCurrent = SolarData.GetBatteryCurrent();
         double led1Current = SolarData.GetLedCurrent(SolarBoard.Led1AnodeIndex);
         double led2Current = SolarData.GetLedCurrent(SolarBoard.Led2AnodeIndex);
@@ -705,11 +722,12 @@ public partial class MainViewModel : ObservableObject
         // Calculate solar current using KCL
         double solarCurrent = batteryCurrent + led1Current + led2Current;
 
-        // Display currents
+        // Display currents from numerical value into a formatted string for the GUI
         SolarData.BatteryCurrent = batteryCurrent.ToString("0.00 mA");
         SolarData.Led1Current = led1Current.ToString("0.00 mA");
         SolarData.Led2Current = led2Current.ToString("0.00 mA");
         SolarData.SolarCurrent = solarCurrent.ToString("0.00 mA");
+        //log data for excel
         LogData(solarCurrent, batteryCurrent, led1Current, led2Current);
         // Display all six analog inputs in mV
         SolarData.AnalogReadings = "";
@@ -719,9 +737,10 @@ public partial class MainViewModel : ObservableObject
             SolarData.AnalogReadings +=
                 $"A{i}: {SolarData.analogVoltage[i]:0} mV\n";
         }
+        //every valid packet updates graph, calibration display, and battery  protection
         UpdateGraph(); // update the six live graphs with the new analog readings
         UpdateTrimDisplay();
-        _ = CheckBatteryProtectionAsync();
+        _ = CheckBatteryProtectionAsync(); //check battery protection voltage value
     }
     // [DATA] good packets per second, published once a second
     void UpdatePacketRate()

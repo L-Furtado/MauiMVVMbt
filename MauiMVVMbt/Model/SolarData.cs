@@ -1,4 +1,10 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿// Reference: Wayne Mayes
+// Meadow Solar V6 - Sliding Window Average
+// ECET230 course resources on D2L
+
+//responsible for packet parsing and averaging
+
+using CommunityToolkit.Mvvm.ComponentModel;
 namespace MauiMVVMbtDemo.Model;
 // [DATA] one solar data packet: checksum test, parsing and display text
 public partial class SolarData : ObservableObject

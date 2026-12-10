@@ -1,4 +1,10 @@
-﻿using System.Collections.ObjectModel;
+﻿// Adapted from Wayne Mayes' Adding a Live Chart
+// to Your Project guide.
+// Modified to create a reusable graphing class.
+
+//responsible for creating the graph
+
+using System.Collections.ObjectModel;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using SkiaSharp;

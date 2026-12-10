@@ -1,4 +1,10 @@
-﻿namespace MauiMVVMbtDemo.Model;  
+﻿// Reference: Wayne Mayes
+// Meadow Solar V6 - Software Guided Calibration, Part 1
+// ECET230 course resources on D2L
+
+//File responsible for Electrical calculations
+
+namespace MauiMVVMbtDemo.Model;  
 
 // [SOLAR] Meadow Solar Monitor V6: low-side current sensing.
 //   A1 = supercap +, A2 = supercap - (top of the shunt), supercap voltage = A1 - A2

@@ -1,4 +1,10 @@
-﻿namespace MauiMVVMbtDemo.Model;
+﻿// Reference: Wayne Mayes
+// Meadow Solar V6 - Software Guided Calibration, Part 1
+// ECET230 course resources on D2L
+
+//responsible for current sensor calibration
+
+namespace MauiMVVMbtDemo.Model;
 
 // [SOLAR] [CALIBRATION] Battery (supercap) current for the V6 low-side board.
 //   I (mA) = (A05 - Zero) / Scale        Scale = shunt path ohms x 100 x U1C gain
